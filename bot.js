@@ -493,3 +493,6 @@ bot.on('message', async (msg) => {
 });
 
 console.log("🚀 Anigem Bot (MongoDB Versiyasi) ishga tushdi!");
+const http = require('http');
+const PORT = process.env.PORT || 3000;
+http.createServer((req, res) => res.end("Anigem Bot Active")).listen(PORT);
