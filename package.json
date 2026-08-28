@@ -1,0 +1,17 @@
+{
+  "name": "anigem-bot",
+  "version": "1.0.0",
+  "description": "Anigem Fandub Telegram Boti",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "mongoose": "^6.13.11",
+    "node-telegram-bot-api": "^0.61.0"
+  }
+}
