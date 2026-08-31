@@ -1,14 +1,28 @@
 require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
 const mongoose = require('mongoose');
+const express = require('express');
 
+// Express Veb-Server (Render va UptimeRobot uchun)
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+  res.send('⚡️ Anigem Bot Server Active!');
+});
+
+app.listen(PORT, () => {
+  console.log(`🌐 Web-server ${PORT}-portda ishga tushdi.`);
+});
+
+// O'zgaruvchilar
 const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
-const ADMIN_ID = Number(process.env.ADMIN_ID);
+const ADMIN_ID = String(process.env.ADMIN_ID).trim(); // Matn ko'rinishida xavfsiz saqlash
 const CHANNEL_ID = process.env.CHANNEL_ID || '@anigem_channel';
 const MONGO_URI = process.env.MONGO_URI;
 
 if (!TELEGRAM_TOKEN || !ADMIN_ID || !MONGO_URI) {
-  console.error("❌ Xatolik: .env faylida o'zgaruvchilar (TELEGRAM_TOKEN, ADMIN_ID, MONGO_URI) to'liq ko'rsatilmadi!");
+  console.error("❌ Xatolik: .env faylida o'zgaruvchilar to'liq ko'rsatilmadi!");
   process.exit(1);
 }
 
@@ -17,7 +31,7 @@ mongoose.connect(MONGO_URI)
   .then(() => console.log('🍃 MongoDB bazasiga muvaffaqiyatli ulandi!'))
   .catch(err => console.error('❌ MongoDB ulanishda xatolik:', err));
 
-// Database Schemas (Sxemalar)
+// Database Schemas
 const UserSchema = new mongoose.Schema({
   userId: { type: Number, unique: true, required: true },
   bookmarks: [{ type: String }]
@@ -57,7 +71,7 @@ async function saveUser(userId) {
 }
 
 async function checkSubscription(userId) {
-  if (userId === ADMIN_ID) return true;
+  if (String(userId) === ADMIN_ID) return true;
   try {
     const member = await bot.getChatMember(CHANNEL_ID, userId);
     return ['creator', 'administrator', 'member'].includes(member.status);
@@ -100,7 +114,7 @@ const adminMenu = {
   }
 };
 
-// Inline Mode (Telegram ichidan qidiruv)
+// Inline Qidiruv
 bot.on('inline_query', async (query) => {
   const searchText = query.query.toLowerCase();
   const animes = await Anime.find();
@@ -138,9 +152,11 @@ bot.onText(/\/start/, async (msg) => {
   );
 });
 
-// Admin Command
+// Admin buyrug'i (/admin)
 bot.onText(/\/admin/, (msg) => {
-  if (msg.chat.id !== ADMIN_ID) return;
+  if (String(msg.chat.id) !== ADMIN_ID) {
+    return bot.sendMessage(msg.chat.id, "❌ Siz admin emassiz!");
+  }
   bot.sendMessage(msg.chat.id, "💼 **Anigem Admin Panel**", { parse_mode: 'Markdown', ...adminMenu });
 });
 
@@ -159,7 +175,7 @@ bot.on('callback_query', async (query) => {
     }
   }
 
-  if (chatId !== ADMIN_ID) {
+  if (String(chatId) !== ADMIN_ID) {
     const isSubbed = await checkSubscription(chatId);
     if (!isSubbed) return sendSubWarning(chatId);
   }
@@ -288,7 +304,7 @@ async function broadcastMessage(adminMsg) {
     }
   }
 
-  bot.sendMessage(ADMIN_ID, `📢 **Ommaviy Xabar Yakunlandi!**\n\n✅ Muvaffaqiyatli: ${success} ta\n❌ Yetib bormadi: ${failed} ta`, { parse_mode: 'Markdown', ...adminMenu });
+  bot.sendMessage(Number(ADMIN_ID), `📢 **Ommaviy Xabar Yakunlandi!**\n\n✅ Muvaffaqiyatli: ${success} ta\n❌ Yetib bormadi: ${failed} ta`, { parse_mode: 'Markdown', ...adminMenu });
 }
 
 async function notifyNewAnime(anime) {
@@ -308,19 +324,19 @@ async function notifyNewAnime(anime) {
 
 // Media File ID Catchers
 bot.on('photo', (msg) => {
-  if (msg.chat.id === ADMIN_ID) {
+  if (String(msg.chat.id) === ADMIN_ID) {
     const photo = msg.photo[msg.photo.length - 1];
-    bot.sendMessage(ADMIN_ID, `🖼 **Foto File_ID:**\n\`${photo.file_id}\``, { parse_mode: 'Markdown' });
+    bot.sendMessage(msg.chat.id, `🖼 **Foto File_ID:**\n\`${photo.file_id}\``, { parse_mode: 'Markdown' });
   }
 });
 
 bot.on('video', (msg) => {
-  if (msg.chat.id === ADMIN_ID && (!userState[ADMIN_ID] || userState[ADMIN_ID] !== 'broadcast')) {
-    bot.sendMessage(ADMIN_ID, `📹 **Video File_ID:**\n\`${msg.video.file_id}\``, { parse_mode: 'Markdown' });
+  if (String(msg.chat.id) === ADMIN_ID && (!userState[ADMIN_ID] || userState[ADMIN_ID] !== 'broadcast')) {
+    bot.sendMessage(msg.chat.id, `📹 **Video File_ID:**\n\`${msg.video.file_id}\``, { parse_mode: 'Markdown' });
   }
 });
 
-// User Commands & Messages
+// Messages
 bot.on('message', async (msg) => {
   const chatId = msg.chat.id;
   const text = msg.text;
@@ -329,7 +345,7 @@ bot.on('message', async (msg) => {
 
   await saveUser(chatId);
 
-  if (chatId !== ADMIN_ID) {
+  if (String(chatId) !== ADMIN_ID) {
     const isSubbed = await checkSubscription(chatId);
     if (!isSubbed) return sendSubWarning(chatId);
   }
@@ -395,7 +411,7 @@ bot.on('message', async (msg) => {
   }
 
   // ADMIN SECTION
-  if (chatId === ADMIN_ID) {
+  if (String(chatId) === ADMIN_ID) {
     if (text === '📊 Statistika') {
       const usersCount = await User.countDocuments();
       const animes = await Anime.find();
@@ -492,7 +508,4 @@ bot.on('message', async (msg) => {
   }
 });
 
-console.log("🚀 Anigem Bot (MongoDB Versiyasi) ishga tushdi!");
-const http = require('http');
-const PORT = process.env.PORT || 3000;
-http.createServer((req, res) => res.end("Anigem Bot Active")).listen(PORT);
+console.log("🚀 Anigem Bot (Optimallashtirilgan) ishga tushdi!");

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "dotenv": "^17.4.2",
+    "express": "^5.2.1",
     "mongoose": "^6.13.11",
     "node-telegram-bot-api": "^0.61.0"
   }
